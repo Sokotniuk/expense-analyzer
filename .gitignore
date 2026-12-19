@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+
+node_modules/
+
+.expo/
+.expo-shared/
+dist/
+build/
+
+.vscode/
+.idea/
+corrections.csv
+/skynet/private/

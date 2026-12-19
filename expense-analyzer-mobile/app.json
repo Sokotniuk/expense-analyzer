@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Expense Analyzer",
+    "slug": "expense-analyzer-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#ffffff"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.fpkjpkjjjn.expenseanalyzer"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#ffffff"
+      },
+      "package": "com.fpkjpkjjjn.expenseanalyzer"
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "f4ab35b6-405b-41b4-8de8-1ff3b7075e54"
+      }
+    }
+  }
+}
