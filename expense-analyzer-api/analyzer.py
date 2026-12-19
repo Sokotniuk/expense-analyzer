@@ -40,7 +40,7 @@ def load_and_analyze(file_path: str) -> dict:
 
 def analyze_transactions(transactions: list) -> dict:
     """
-    Анализирует список трат, введённых вручную в приложении.
+    Analyzes a list of expenses entered manually in the app.
     transactions: [{"date": "2026-09-01", "description": "...", "amount": 123.45}, ...]
     """
     df = pd.DataFrame(transactions)

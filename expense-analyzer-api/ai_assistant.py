@@ -1,24 +1,24 @@
 """
-АИ-ассистент для ввода трат свободным текстом.
+AI assistant for entering expenses as free text.
 
-Пользователь пишет как удобно: "потратил 20 евро на кофе",
-"minul som 15€ na taxi vcera", "spent $8 on lunch" — ассистент сам достаёт
-из этого дату, сумму, валюту, чистое описание и категорию.
+The user writes however they like: "потратил 20 евро на кофе",
+"minul som 15€ na taxi vcera", "spent $8 on lunch", and the assistant extracts
+the date, amount, currency, a clean description and the category.
 
-Из чего это состоит:
-1. Извлечение суммы и валюты — регулярные выражения (числа рядом с символами
-   валют или словами типа "евро"/"eur"/"$"). Это детерминированный парсинг,
-   не ML — для чисел он и не нужен, регулярка справляется надёжнее и без
-   черного ящика.
-2. Извлечение даты — распознавание слов "сегодня"/"вчера"/"dnes"/"včera"/
-   "today"/"yesterday" и явных дат вида ГГГГ-ММ-ДД. Тоже правила, не ML.
-3. Категория — здесь работает настоящая обучаемая ML-модель
-   (skynet_categorizer.categorize_smart) — твоя собственная модель,
-   обученная на своей базе (train.py + sample_data_sk).
-4. Описание — то, что осталось от исходного текста после вычитания суммы,
-   валюты, даты и служебных слов ("потратил", "spent", "minul", "на"/"on"/"na").
+How it works:
+1. Amount and currency: regular expressions (numbers next to currency symbols
+   or words such as "евро"/"eur"/"$"). This is deterministic parsing, not ML:
+   numbers do not need a model, and a regex is more reliable and easier to
+   explain.
+2. Date: the words "сегодня"/"вчера"/"dnes"/"včera"/
+   "today"/"yesterday" and explicit YYYY-MM-DD dates. Also rules, not ML.
+3. Category: this is where the trained ML model works
+   (skynet_categorizer.categorize_smart), my own model
+   trained on my own data (train.py + sample_data_sk).
+4. Description: what is left of the text after removing the amount,
+   currency, date and filler words ("потратил", "spent", "minul", "на"/"on"/"na").
 
-Вместе эти шаги превращают одну строку текста в готовую к сохранению трату.
+Together these steps turn one line of text into an expense ready to save.
 """
 
 import re
@@ -27,10 +27,10 @@ from typing import Optional
 
 from skynet_categorizer import categorize_smart
 
-# --- Валюты -----------------------------------------------------------
+# --- Currencies ---------------------------------------------------------
 
 CURRENCY_PATTERNS = [
-    # (regex для валюты, код валюты)
+    # (currency regex, currency code)
     (r"€|eur\b|евро|euro", "EUR"),
     (r"\$|usd\b|долл(?:ар)?(?:ов|а)?|dollar", "USD"),
     (r"£|gbp\b|фунт", "GBP"),
@@ -38,12 +38,12 @@ CURRENCY_PATTERNS = [
     (r"₽|rub\b|руб(?:л(?:ей|я))?", "RUB"),
 ]
 
-DEFAULT_CURRENCY = "EUR"  # Словакия
+DEFAULT_CURRENCY = "EUR"  # Slovakia
 
-# Число: "20", "20.50", "20,50" — с точкой или запятой как разделителем
+# A number: "20", "20.50", "20,50", with a dot or a comma as the separator
 AMOUNT_PATTERN = re.compile(r"(\d+(?:[.,]\d{1,2})?)")
 
-# --- Даты ---------------------------------------------------------------
+# --- Dates --------------------------------------------------------------
 
 DATE_WORDS = {
     "сегодня": 0, "dnes": 0, "today": 0,
@@ -54,21 +54,21 @@ DATE_WORDS = {
 
 EXPLICIT_DATE_PATTERN = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 
-# --- Служебные слова, которые не несут смысла для описания --------------
+# --- Filler words that carry no meaning for the description ------------
 
 FILLER_WORDS = {
     "потратил", "потратила", "потратили", "заплатил", "заплатила", "купил", "купила",
     "minul", "minula", "zaplatil", "zaplatila", "kupil", "kupila",
     "spent", "paid", "bought",
     "на", "за", "na", "za", "on", "for", "v", "в",
-    "som", "je", "bol", "bola",  # словацкие вспомогательные глаголы ("minul som" = "я потратил")
+    "som", "je", "bol", "bola",  # Slovak auxiliary verbs ("minul som" = "I spent")
 }
 
 
 def _extract_amount_and_currency(text: str) -> tuple[Optional[float], str, str]:
     """
-    Находит сумму и валюту в тексте, возвращает (сумма, валюта, текст_без_суммы).
-    Если валюта явно не указана — используется DEFAULT_CURRENCY.
+    Finds the amount and currency in the text; returns (amount, currency, text_without_amount).
+    If no currency is given, DEFAULT_CURRENCY is used.
     """
     currency = DEFAULT_CURRENCY
     remaining = text
@@ -92,7 +92,7 @@ def _extract_amount_and_currency(text: str) -> tuple[Optional[float], str, str]:
 
 
 def _extract_date(text: str) -> tuple[str, str]:
-    """Возвращает (дата в формате ГГГГ-ММ-ДД, текст без упоминания даты)."""
+    """Returns (date as YYYY-MM-DD, text without the date words)."""
     explicit = EXPLICIT_DATE_PATTERN.search(text)
     if explicit:
         remaining = text[: explicit.start()] + " " + text[explicit.end():]
@@ -110,18 +110,18 @@ def _extract_date(text: str) -> tuple[str, str]:
 
 
 def _clean_description(text: str) -> str:
-    """Убирает служебные слова и лишние пробелы, оставляя суть траты."""
+    """Removes filler words and extra spaces, keeping the essence of the expense."""
     words = text.split()
     cleaned = [w for w in words if w.lower().strip(".,!?") not in FILLER_WORDS]
     description = " ".join(cleaned).strip(" .,!?-")
-    return description if description else "Без описания"
+    return description if description else "No description"
 
 
 def parse_expense(text: str) -> dict:
     """
-    Главная функция ассистента: превращает свободный текст в структурированную трату.
+    Main function of the assistant: turns free text into a structured expense.
 
-    Пример:
+    Example:
         parse_expense("потратил 20 евро на кофе вчера")
         -> {
              "date": "2026-09-16",

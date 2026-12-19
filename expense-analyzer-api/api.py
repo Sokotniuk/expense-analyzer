@@ -1,18 +1,18 @@
 """
-JSON API для мобильного приложения (React Native).
+JSON API for the mobile app (React Native).
 
-Отличия от старого app.py:
-- Не рендерит HTML — только JSON.
-- CORS включён, чтобы к серверу можно было стучаться с телефона/эмулятора.
-- Файл анализируется прямо в памяти, ничего не сохраняется на диск
-  (для мобильного клиента постоянное хранилище на сервере не нужно).
+Differences from the old app.py:
+- No HTML rendering, JSON only.
+- CORS is enabled so the phone or emulator can reach the server.
+- Uploaded files are not kept: each one is analyzed and then deleted
+  (the mobile client does not need storage on the server).
 
-Запуск:
+Run:
     pip install -r requirements.txt
     python api.py
 
-По умолчанию слушает на 0.0.0.0:5000, чтобы телефон в той же Wi-Fi сети
-мог достучаться до сервера по IP компьютера (например http://192.168.1.23:5000).
+By default it listens on 0.0.0.0:5000, so a phone on the same Wi-Fi network
+can reach the server by the computer's IP (for example http://192.168.1.23:5000).
 """
 
 import csv
@@ -29,14 +29,14 @@ from skynet_categorizer import known_categories
 from ai_assistant import parse_expense
 
 app = Flask(__name__)
-CORS(app)  # разрешаем запросы с любого origin — упрощает разработку RN-приложения
+CORS(app)  # allow requests from any origin; this keeps React Native development simple
 
 ALLOWED_EXTENSIONS = {"csv", "xlsx", "xls"}
 CORRECTIONS_PATH = os.path.join(os.path.dirname(__file__), "corrections.csv")
 
 
 def get_all_categories():
-    """Список категорий, которые знает твоя обученная модель."""
+    """Categories that the trained model knows."""
     return known_categories()
 
 
@@ -77,17 +77,17 @@ def format_result(result: dict) -> dict:
 
 @app.route("/api/health", methods=["GET"])
 def health():
-    """Простой пинг, чтобы приложение могло проверить, что сервер доступен."""
+    """Simple ping so the app can check that the server is reachable."""
     return jsonify({"status": "ok"})
 
 
 @app.route("/api/analyze", methods=["POST"])
 def analyze():
     """
-    Принимает файл (multipart/form-data, поле "statement"),
-    возвращает JSON с результатами анализа.
+    Accepts a file (multipart/form-data, field "statement")
+    and returns JSON with the analysis results.
 
-    Пример ответа:
+    Example response:
     {
       "total": 12345.67,
       "by_category": [{"category": "Groceries", "amount": 4500.0}, ...],
@@ -101,15 +101,15 @@ def analyze():
     file = request.files.get("statement")
 
     if not file or file.filename == "":
-        return jsonify({"error": "Файл не найден. Ожидается поле 'statement'."}), 400
+        return jsonify({"error": "File not found. Expected the field 'statement'."}), 400
 
     if not allowed_file(file.filename):
-        return jsonify({"error": "Поддерживаются только CSV и Excel файлы."}), 400
+        return jsonify({"error": "Only CSV and Excel files are supported."}), 400
 
     file_ext = file.filename.rsplit(".", 1)[1].lower()
 
-    # analyzer.load_and_analyze определяет тип файла по расширению пути,
-    # поэтому сохраняем во временный файл с правильным расширением, а не держим в памяти.
+    # analyzer.load_and_analyze detects the file type from the path extension,
+    # so the upload goes to a temporary file with the right extension instead of staying in memory.
     tmp_fd, tmp_path = tempfile.mkstemp(suffix=f".{file_ext}")
     try:
         with os.fdopen(tmp_fd, "wb") as tmp_file:
@@ -117,7 +117,7 @@ def analyze():
         result = load_and_analyze(tmp_path)
     except Exception:
         traceback.print_exc()
-        return jsonify({"error": "Не удалось обработать файл. Проверьте названия колонок (date, description, amount)."}), 422
+        return jsonify({"error": "Could not process the file. Check the column names (date, description, amount)."}), 422
     finally:
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
@@ -128,10 +128,10 @@ def analyze():
 @app.route("/api/analyze-transactions", methods=["POST"])
 def analyze_transactions_endpoint():
     """
-    Принимает JSON со списком трат, введённых вручную в приложении,
-    возвращает тот же формат ответа, что и /api/analyze.
+    Accepts JSON with a list of expenses entered manually in the app
+    and returns the same response format as /api/analyze.
 
-    Ожидаемое тело запроса:
+    Expected request body:
     {
       "transactions": [
         {"date": "2026-09-01", "description": "Pyaterochka", "amount": 1250.5},
@@ -143,17 +143,17 @@ def analyze_transactions_endpoint():
     transactions = body.get("transactions")
 
     if not transactions or not isinstance(transactions, list):
-        return jsonify({"error": "Ожидается непустой список 'transactions'."}), 400
+        return jsonify({"error": "Expected a non-empty list 'transactions'."}), 400
 
     for tx in transactions:
         if not all(key in tx for key in ("date", "description", "amount")):
-            return jsonify({"error": "Каждая трата должна содержать date, description и amount."}), 400
+            return jsonify({"error": "Each expense must have date, description and amount."}), 400
 
     try:
         result = analyze_transactions(transactions)
     except Exception:
         traceback.print_exc()
-        return jsonify({"error": "Не удалось проанализировать траты. Проверьте формат данных."}), 422
+        return jsonify({"error": "Could not analyze the expenses. Check the data format."}), 422
 
     return jsonify(format_result(result))
 
@@ -161,12 +161,12 @@ def analyze_transactions_endpoint():
 @app.route("/api/parse-expense", methods=["POST"])
 def parse_expense_endpoint():
     """
-    АИ-ассистент: принимает свободный текст, возвращает разобранную трату.
+    AI assistant: accepts free text and returns the parsed expense.
 
-    Тело запроса:
+    Request body:
     {"text": "потратил 20 евро на кофе вчера"}
 
-    Ответ:
+    Response:
     {
       "date": "2026-09-16",
       "description": "кофе",
@@ -181,16 +181,16 @@ def parse_expense_endpoint():
     text = body.get("text", "").strip()
 
     if not text:
-        return jsonify({"error": "Поле 'text' не должно быть пустым."}), 400
+        return jsonify({"error": "The field 'text' must not be empty."}), 400
 
     try:
         result = parse_expense(text)
     except Exception:
         traceback.print_exc()
-        return jsonify({"error": "Не удалось разобрать текст."}), 422
+        return jsonify({"error": "Could not parse the text."}), 422
 
     if result["amount"] is None:
-        return jsonify({"error": "Не удалось найти сумму в тексте. Укажи число, например «20» или «20.50».", "partial": result}), 422
+        return jsonify({"error": "Could not find an amount in the text. Enter a number, for example 20 or 20.50.", "partial": result}), 422
 
     return jsonify(result)
 
@@ -198,11 +198,11 @@ def parse_expense_endpoint():
 @app.route("/api/feedback", methods=["POST"])
 def feedback():
     """
-    Сохраняет исправление категории от пользователя в corrections.csv.
+    Saves a category correction from the user to corrections.csv.
 
-    Для пакетного переобучения передай снимок журнала в train.py --corrections.
+    For batch retraining, pass a snapshot of the log to train.py --corrections.
 
-    Тело запроса:
+    Request body:
     {"description": "Kaufland Kosice", "category": "Potraviny"}
     """
     body = request.get_json(silent=True) or {}
@@ -210,7 +210,7 @@ def feedback():
     category = body.get("category")
 
     if not description or not category:
-        return jsonify({"error": "Нужны оба поля: description и category."}), 400
+        return jsonify({"error": "Both fields are required: description and category."}), 400
 
     try:
         is_new_file = not os.path.exists(CORRECTIONS_PATH)
@@ -221,17 +221,17 @@ def feedback():
             writer.writerow([description, category, datetime.now().isoformat(timespec="seconds")])
     except Exception:
         traceback.print_exc()
-        return jsonify({"error": "Не удалось сохранить исправление."}), 500
+        return jsonify({"error": "Could not save the correction."}), 500
 
     return jsonify({
         "status": "ok",
-        "note": "Сохранено в corrections.csv. Передай снимок журнала в train.py через --corrections.",
+        "note": "Saved to corrections.csv. Pass a snapshot of the log to train.py with --corrections.",
     })
 
 
 @app.route("/api/categories", methods=["GET"])
 def categories():
-    """Список всех доступных категорий — для выбора в приложении при исправлении."""
+    """All available categories, for choosing one in the app when correcting."""
     return jsonify({"categories": get_all_categories()})
 
 
@@ -241,9 +241,9 @@ def not_found(_e):
 
 
 if __name__ == "__main__":
-    # Railway (и большинство хостингов) назначают порт через переменную
-    # окружения PORT — локально её нет, тогда используется 5000 как раньше.
+    # Railway (and most hosts) set the port through the PORT environment
+    # variable; locally it is not set, so 5000 is used as before.
     port = int(os.environ.get("PORT", 5000))
     debug = os.environ.get("FLASK_DEBUG", "false").lower() == "true"
-    # host="0.0.0.0" — обязательно, иначе снаружи контейнера/сети не достучаться.
+    # host="0.0.0.0" is required, otherwise the server is unreachable from outside the container or network.
     app.run(host="0.0.0.0", port=port, debug=debug, use_reloader=False)

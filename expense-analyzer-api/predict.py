@@ -1,19 +1,19 @@
 """
-Использование обученной модели для категоризации новой траты.
+Uses the trained model to categorize a new expense.
 
-Использование как скрипт:
+As a script:
     python3 predict.py model.joblib "такси до аэропорта"
 
-Использование как модуль в вашем приложении:
+As a module in your app:
     from predict import Categorizer
     cat = Categorizer("model.joblib")
     result = cat.predict("такси до аэропорта")
-    # {'category': 'Транспорт', 'confidence': 0.87, 'alternatives': [...]}
+    # {'category': 'Doprava', 'confidence': 0.87, 'alternatives': [...]}
 
-ВАЖНО: text_normalize.py должен лежать рядом с этим файлом (и с model.joblib).
-Модель обучена с preprocessor=normalize_text внутри TfidfVectorizer — эта
-функция сохранена как часть пайплайна, и joblib.load() должен суметь её
-найти/импортировать при загрузке, иначе упадёт с ModuleNotFoundError.
+IMPORTANT: text_normalize.py must sit next to this file (and model.joblib).
+The model is trained with preprocessor=normalize_text inside TfidfVectorizer; this
+function is saved as part of the pipeline, and joblib.load() must be able to
+import it when loading, otherwise it fails with ModuleNotFoundError.
 """
 
 import sys
@@ -45,7 +45,7 @@ class Categorizer:
         proba = self.pipeline.predict_proba([text])[0]
         classes = self.pipeline.classes_
 
-        # сортируем категории по вероятности
+        # sort categories by probability
         ranked = sorted(zip(classes, proba), key=lambda x: -x[1])
         top_category, top_confidence = ranked[0]
         return {
@@ -53,7 +53,7 @@ class Categorizer:
             "confidence": round(float(top_confidence), 3),
             "alternatives": [
                 {"category": c, "confidence": round(float(p), 3)}
-                for c, p in ranked[1:4]  # ещё 3 варианта на случай, если модель ошиблась
+                for c, p in ranked[1:4]  # 3 more options in case the model is wrong
             ],
         }
 
@@ -65,8 +65,8 @@ if __name__ == "__main__":
     cat = Categorizer(model_path)
     result = cat.predict(text)
 
-    print(f"Трата: «{text}»")
-    print(f"Категория: {result['category']} (уверенность: {result['confidence']:.0%})")
-    print("Другие варианты:")
+    print(f"Expense: \"{text}\"")
+    print(f"Category: {result['category']} (confidence: {result['confidence']:.0%})")
+    print("Other options:")
     for alt in result["alternatives"]:
         print(f"  - {alt['category']}: {alt['confidence']:.0%}")

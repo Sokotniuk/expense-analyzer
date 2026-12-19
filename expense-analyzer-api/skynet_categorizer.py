@@ -1,4 +1,4 @@
-"""Загружает модель Skynet при первом запросе и использует её до перезапуска."""
+"""Loads the Skynet model on the first request and keeps using it until restart."""
 
 import os
 from typing import Tuple
@@ -17,7 +17,7 @@ def get_categorizer() -> Categorizer:
     if _instance is None:
         if not os.path.exists(MODEL_PATH):
             raise FileNotFoundError(
-                f"Не найден {MODEL_PATH}. Проверь путь SKYNET_MODEL_PATH или model.joblib рядом с api.py."
+                f"{MODEL_PATH} not found. Check SKYNET_MODEL_PATH or put model.joblib next to api.py."
             )
         _instance = Categorizer(MODEL_PATH)
     return _instance
@@ -25,13 +25,13 @@ def get_categorizer() -> Categorizer:
 
 def categorize_smart(description: str) -> Tuple[str, str, float]:
     """
-    Возвращает (категория, источник, уверенность) — тот же формат, что был
-    у ml_categorizer.categorize_smart(), чтобы остальной код не менять.
+    Returns (category, source, confidence), the same format that
+    ml_categorizer.categorize_smart() had, so the rest of the code stays the same.
 
-    источник:
-    - "ml" — модель уверена (>= порога, заданного в predict.py)
-    - "merchant_prefix" — сокращение совпало с одной категорией из списка мерчантов
-    - "ml_low_confidence" — ML или индекс префиксов не смог выбрать категорию
+    source:
+    - "ml": the model is confident (>= the threshold set in predict.py)
+    - "merchant_prefix": the abbreviation matched exactly one category in the merchant list
+    - "ml_low_confidence": neither the model nor the prefix index could pick a category
     """
     categorizer = get_categorizer()
     result = categorizer.predict(description)
@@ -44,7 +44,7 @@ def categorize_smart(description: str) -> Tuple[str, str, float]:
 
 
 def known_categories() -> list:
-    """Все категории, которые знает модель (для /api/categories)."""
+    """All categories the model knows (for /api/categories)."""
     return sorted(get_categorizer().pipeline.classes_.tolist())
 
 

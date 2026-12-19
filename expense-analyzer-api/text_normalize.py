@@ -1,15 +1,15 @@
 """
-Нормализация текста для сопоставления названий магазинов на разных языках.
+Text normalization for matching shop names across languages.
 
-Подключается как preprocessor в TfidfVectorizer (см. train.py) — то есть
-применяется автоматически и при обучении, и при предсказании, одним и тем
-же способом. Поэтому если в обучающих данных есть "Lidl", а пользователь
-написал "ЛИДЛ" — обе строки после нормализации превращаются в "lidl" и
-модель видит их как один и тот же текст.
+It is plugged in as the preprocessor of TfidfVectorizer (see train.py), so it
+runs automatically, and in the same way, during training and prediction.
+So if the training data has "Lidl" and the user
+writes "ЛИДЛ", both strings become "lidl" after normalization and
+the model sees them as the same text.
 
-Ничего вызывать вручную не нужно — достаточно один раз передать эту функцию
-в TfidfVectorizer(preprocessor=normalize_text), дальше она встроена в
-пайплайн и сохраняется вместе с моделью в model.joblib.
+Nothing has to be called by hand: pass this function once
+to TfidfVectorizer(preprocessor=normalize_text); from then on it is part of the
+pipeline and is saved together with the model in model.joblib.
 """
 
 import unicodedata
@@ -24,7 +24,7 @@ _CYRILLIC_TO_LATIN = {
 
 
 def cyrillic_to_latin(text: str) -> str:
-    """Фонетическая транслитерация кириллицы в латиницу: 'Лидл' -> 'Lidl'."""
+    """Phonetic transliteration of Cyrillic to Latin: 'Лидл' -> 'Lidl'."""
     result = []
     for ch in text:
         lower = ch.lower()
@@ -37,16 +37,16 @@ def cyrillic_to_latin(text: str) -> str:
 
 
 def strip_diacritics(text: str) -> str:
-    """Снимает диакритику: 'ČSOB' -> 'CSOB', 'Stredoslovenská' -> 'Stredoslovenska'."""
+    """Removes diacritics: 'ČSOB' -> 'CSOB', 'Stredoslovenská' -> 'Stredoslovenska'."""
     decomposed = unicodedata.normalize("NFKD", text)
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
 
 
 def normalize_text(text: str) -> str:
     """
-    Полная нормализация: транслитерация кириллицы + снятие диакритики +
-    нижний регистр. Это и есть та функция, что передаётся в TfidfVectorizer
-    как preprocessor.
+    Full normalization: Cyrillic transliteration + diacritics removal +
+    lowercase. This is the function passed to TfidfVectorizer
+    as the preprocessor.
 
     normalize_text("ЛИДЛ") == normalize_text("Lidl") == "lidl"
     """
