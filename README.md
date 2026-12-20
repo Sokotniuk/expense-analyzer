@@ -2,6 +2,8 @@
 
 Expense Analyzer is an Expo app for logging expenses, grouping them into categories, and reviewing spending by category and week. The browser dashboard updates as you add or delete expenses. The web and mobile apps store expenses on the device and categorize them offline. The optional Flask API runs the Skynet model.
 
+**Live demo:** https://sokotniuk.github.io/expense-analyzer/ (the web version; expenses stay in your browser and are categorized by the offline analyzer, not by the ML model, which needs the Flask API)
+
 ## How the categorizer works
 
 My first machine-learning model. It sorts an expense into one of **24 categories** from its text.
@@ -20,8 +22,21 @@ You can type an expense in plain words in Slovak, English or Russian, for exampl
 - **Free-text entry:** rules pull out the amount, currency and date ("včera", "yesterday", "вчера"),
   and the model picks the category of what is left.
 
-Training data: `skynet/sample_data_sk.csv` (1 084 examples). The app also works offline on the phone
+Training data: `skynet/sample_data_sk.csv` (1 084 rows; 921 after removing duplicates, 656 merchant groups). The app also works offline on the phone
 with a lighter keyword-based analyzer.
+
+## Results
+
+Measured by `train.py` on a held-out test set of 184 examples from 131 merchants that never appear in training:
+
+| | |
+|---|---|
+| Macro-F1 | **0.43** (baseline setup: 0.41) |
+| Accuracy | 0.41 |
+| When the model is confident (threshold 0.41) | it answers for 23 % of expenses and is right **86 %** of the time; the rest go to "not sure" |
+
+The numbers are modest because the test uses only shops the model has never seen, and the data set is small.
+More real examples are the next step.
 
 **Stack:** Python · scikit-learn · Flask · React Native · Expo
 
